@@ -128,64 +128,79 @@ class GamutTransform extends ColorTransform {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Electro-Optical (EOTF) or Opto-Electrical (OETF) transfer function.
+ * Transfer curve conversion: src standard → dst standard.
  *
- * direction 'decode' : encoded signal  → linear light  (EOTF)
- * direction 'encode' : linear light    → encoded signal (OETF)
+ * Internally applies two steps per channel:
+ *   1. decode(src) : encoded signal  → linear light  (EOTF)
+ *   2. encode(dst) : linear light    → encoded signal (OETF)
+ *
+ * Use 'Linear' as src or dst to skip the decode or encode step.
  *
  * Currently returns identity for all standards.
- * Add curve math per standard in _getCurveFn().
+ * Add curve math per standard in _decodeFn() / _encodeFn().
  */
 class TransferCurveTransform extends ColorTransform {
   /**
-   * @param {'decode'|'encode'} direction
-   * @param {string} standard  e.g. 'sRGB', 'BT.709', 'PQ', 'HLG', 'S-Log3', 'Log3G10', 'ACEScct'
+   * @param {string} srcStandard  Input  transfer curve (e.g. 'S-Log3', 'Linear')
+   * @param {string} dstStandard  Output transfer curve (e.g. 'sRGB',   'Linear')
    */
-  constructor(direction = 'decode', standard = 'sRGB') {
-    super('Transfer', `${standard} ${direction}`);
-    this.direction = direction;
-    this.standard  = standard;
+  constructor(srcStandard = 'Linear', dstStandard = 'sRGB') {
+    super('Transfer', `${srcStandard} → ${dstStandard}`);
+    this.srcStandard = srcStandard;
+    this.dstStandard = dstStandard;
   }
 
   apply(r, g, b) {
-    const fn = this._getCurveFn();
-    return [fn(r), fn(g), fn(b)];
+    const decode = TransferCurveTransform._decodeFn(this.srcStandard);
+    const encode = TransferCurveTransform._encodeFn(this.dstStandard);
+    return [encode(decode(r)), encode(decode(g)), encode(decode(b))];
   }
 
-  /** Update direction and/or standard */
-  set(direction, standard) {
-    this.direction = direction;
-    this.standard  = standard;
-    this.label     = `${standard} ${direction}`;
+  /** Update src / dst standards */
+  set(srcStandard, dstStandard) {
+    this.srcStandard = srcStandard;
+    this.dstStandard = dstStandard;
+    this.label       = `${srcStandard} → ${dstStandard}`;
   }
 
   /**
-   * Return the scalar transfer function for the current direction + standard.
-   * Apply per-channel independently.
+   * Return a decode function (encoded → linear) for the given standard.
    *
-   * Implementation guide per standard:
-   *   sRGB   decode: v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)^2.4
-   *   sRGB   encode: v<=0.0031308 ? 12.92*v : 1.055*v^(1/2.4)-0.055
-   *   BT.709 decode: v<0.081 ? v/4.5 : ((v+0.099)/1.099)^(1/0.45)
-   *   BT.709 encode: v<0.018 ? 4.5*v : 1.099*v^0.45-0.099
-   *   PQ     decode: (SMPTE ST 2084 inverse EOTF — maps [0,1] to [0,10000 nit])
-   *   PQ     encode: (SMPTE ST 2084 EOTF)
-   *   HLG    decode: (ARIB STD-B67)
-   *   HLG    encode: (ARIB STD-B67 inverse)
-   *   S-Log3 decode: Sony S-Log3 to linear
-   *   Log3G10 decode: RED Log3G10 to linear
-   *   ACEScct decode: ACEScct to linear
+   * Implementation guide:
+   *   sRGB    : v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)^2.4
+   *   BT.709  : v<0.081    ? v/4.5   : ((v+0.099)/1.099)^(1/0.45)
+   *   PQ      : SMPTE ST 2084 inverse EOTF (maps [0,1] → [0, 10000 nit relative])
+   *   HLG     : ARIB STD-B67 EOTF
+   *   S-Log3  : Sony S-Log3 to linear
+   *   S-Log2  : Sony S-Log2 to linear
+   *   Log3G10 : RED Log3G10 to linear
+   *   ACEScct : ACEScct to linear
+   *   ACEScc  : ACEScc to linear
+   *   Linear  : identity (no-op)
    *
+   * @param {string} standard
    * @returns {function(number): number}
    */
-  _getCurveFn() {
-    // TODO: implement per standard and direction
+  static _decodeFn(standard) {
+    // TODO: implement per standard
     return v => v; // identity placeholder
   }
 
-  /** List of known transfer curve names (for UI dropdowns) */
+  /**
+   * Return an encode function (linear → encoded) for the given standard.
+   * Inverse of _decodeFn. See implementation guide above (reversed direction).
+   *
+   * @param {string} standard
+   * @returns {function(number): number}
+   */
+  static _encodeFn(standard) {
+    // TODO: implement per standard
+    return v => v; // identity placeholder
+  }
+
+  /** All selectable transfer curve names */
   static get STANDARD_NAMES() {
-    return ['sRGB', 'BT.709', 'PQ', 'HLG', 'S-Log3', 'S-Log2', 'Log3G10', 'ACEScct', 'ACEScc'];
+    return ['Linear', 'sRGB', 'BT.709', 'PQ', 'HLG', 'S-Log3', 'S-Log2', 'Log3G10', 'ACEScct', 'ACEScc'];
   }
 }
 

@@ -523,6 +523,21 @@ main {
 }
 .pipeline-row.disabled { opacity: 0.38; }
 
+/* Drag grip handle */
+.pipeline-drag-handle {
+  color: #2e2e2e;
+  font-size: 14px;
+  line-height: 1;
+  cursor: grab;
+  padding: 0 3px;
+  flex-shrink: 0;
+  user-select: none;
+  transition: color 0.1s;
+}
+.pipeline-drag-handle:hover { color: #666; }
+.pipeline-row.dragging  { opacity: 0.4; }
+.pipeline-row.drag-over { outline: 1px solid #5599ee; background: #1a2030; }
+
 /* Up / Down order buttons */
 .pipeline-order {
   display: flex;

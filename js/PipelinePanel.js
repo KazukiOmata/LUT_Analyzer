@@ -2,15 +2,15 @@
  * Manages the Pipeline panel UI.
  *
  * Each layer row shows:
- *   [▲▼]  [●/○]  [TYPE]  <middle content>  [✕]
+ *   [⠿]  [●/○]  [TYPE]  <middle content>  [✕]
  *
  * Middle content per type:
  *   LUT      — filename label (read-only)
  *   Gamut    — <src select> → <dst select>
- *   Transfer — <standard select>  <direction select>
+ *   Transfer — <src select> → <dst select>
  *
- * All interaction is handled via delegated click/change listeners
- * that persist across render() calls.
+ * Reordering: drag the ⠿ grip handle, or use ▲▼ buttons.
+ * All interaction uses delegated click/change/drag listeners on the container.
  */
 class PipelinePanel {
   /**
@@ -18,11 +18,17 @@ class PipelinePanel {
    * @param {Pipeline}    pipeline
    */
   constructor(container, pipeline) {
-    this.container = container;
-    this.pipeline  = pipeline;
+    this.container  = container;
+    this.pipeline   = pipeline;
+    this._dragIndex = null; // index of row being dragged
 
-    container.addEventListener('click',  e => this._handleClick(e));
-    container.addEventListener('change', e => this._handleChange(e));
+    container.addEventListener('click',     e => this._handleClick(e));
+    container.addEventListener('change',    e => this._handleChange(e));
+    container.addEventListener('dragstart', e => this._onDragStart(e));
+    container.addEventListener('dragover',  e => this._onDragOver(e));
+    container.addEventListener('dragleave', e => this._onDragLeave(e));
+    container.addEventListener('drop',      e => this._onDrop(e));
+    container.addEventListener('dragend',   e => this._onDragEnd(e));
   }
 
   // ── rendering ─────────────────────────────────────────────────────────────
@@ -51,24 +57,36 @@ class PipelinePanel {
     const last = this.pipeline.layers.length - 1;
 
     const row = document.createElement('div');
-    row.className = 'pipeline-row' + (layer.enabled ? '' : ' disabled');
+    row.className    = 'pipeline-row' + (layer.enabled ? '' : ' disabled');
+    row.dataset.i    = i;
 
     row.append(
-      this._makeOrder(i, last),
+      this._makeDragHandle(i),
       this._makeToggle(layer, i),
       this._makeBadge(layer),
       this._makeMiddle(layer, i),
+      this._makeOrder(i, last),
       this._makeRemove(i),
     );
     return row;
+  }
+
+  _makeDragHandle(i) {
+    const span = document.createElement('span');
+    span.className       = 'pipeline-drag-handle';
+    span.draggable       = true;
+    span.dataset.dragSrc = i;
+    span.title           = 'ドラッグで並べ替え';
+    span.textContent     = '⠿';
+    return span;
   }
 
   _makeOrder(i, last) {
     const wrap = document.createElement('div');
     wrap.className = 'pipeline-order';
     wrap.innerHTML =
-      `<button class="pipeline-order-btn" data-dir="up"   data-i="${i}" title="上へ"${i === 0    ? ' disabled' : ''}>▲</button>` +
-      `<button class="pipeline-order-btn" data-dir="down" data-i="${i}" title="下へ"${i === last  ? ' disabled' : ''}>▼</button>`;
+      `<button class="pipeline-order-btn" data-dir="up"   data-i="${i}" title="上へ"${i === 0   ? ' disabled' : ''}>▲</button>` +
+      `<button class="pipeline-order-btn" data-dir="down" data-i="${i}" title="下へ"${i === last ? ' disabled' : ''}>▼</button>`;
     return wrap;
   }
 
@@ -83,7 +101,7 @@ class PipelinePanel {
 
   _makeBadge(layer) {
     const span = document.createElement('span');
-    span.className  = `pipeline-type-badge pipeline-type-${layer.type.toLowerCase()}`;
+    span.className   = `pipeline-type-badge pipeline-type-${layer.type.toLowerCase()}`;
     span.textContent = layer.type;
     return span;
   }
@@ -102,29 +120,26 @@ class PipelinePanel {
     } else if (layer instanceof GamutTransform) {
       wrap.appendChild(this._makeSelect(
         GamutTransform.GAMUT_NAMES, layer.srcGamut,
-        { 'data-i': i, 'data-gamut-src': '' }, 'pipeline-select',
+        { 'data-i': i, 'data-gamut-src': '' }, 'pipeline-select pipeline-select--wide',
       ));
-      const arrow = document.createElement('span');
-      arrow.className   = 'pipeline-arrow';
-      arrow.textContent = '→';
-      wrap.appendChild(arrow);
+      wrap.appendChild(this._makeArrow());
       wrap.appendChild(this._makeSelect(
         GamutTransform.GAMUT_NAMES, layer.dstGamut,
-        { 'data-i': i, 'data-gamut-dst': '' }, 'pipeline-select',
+        { 'data-i': i, 'data-gamut-dst': '' }, 'pipeline-select pipeline-select--wide',
       ));
 
     } else if (layer instanceof TransferCurveTransform) {
       wrap.appendChild(this._makeSelect(
-        TransferCurveTransform.STANDARD_NAMES, layer.standard,
-        { 'data-i': i, 'data-transfer-std': '' }, 'pipeline-select pipeline-select--wide',
+        TransferCurveTransform.STANDARD_NAMES, layer.srcStandard,
+        { 'data-i': i, 'data-transfer-src': '' }, 'pipeline-select pipeline-select--wide',
       ));
+      wrap.appendChild(this._makeArrow());
       wrap.appendChild(this._makeSelect(
-        ['decode', 'encode'], layer.direction,
-        { 'data-i': i, 'data-transfer-dir': '' }, 'pipeline-select',
+        TransferCurveTransform.STANDARD_NAMES, layer.dstStandard,
+        { 'data-i': i, 'data-transfer-dst': '' }, 'pipeline-select pipeline-select--wide',
       ));
 
     } else {
-      // Generic fallback
       const lbl = document.createElement('span');
       lbl.className   = 'pipeline-label';
       lbl.textContent = layer.label;
@@ -134,18 +149,24 @@ class PipelinePanel {
     return wrap;
   }
 
+  _makeArrow() {
+    const span = document.createElement('span');
+    span.className   = 'pipeline-arrow';
+    span.textContent = '→';
+    return span;
+  }
+
   /**
    * Build a <select> element.
    * @param {string[]} options   Option values (value === text)
    * @param {string}   selected  Currently selected value
-   * @param {Object}   attrs     dataset attributes to set (key → value)
+   * @param {Object}   attrs     dataset-style attributes { 'data-foo': value }
    * @param {string}   cls       className string
    */
   _makeSelect(options, selected, attrs, cls) {
     const sel = document.createElement('select');
     sel.className = cls;
     for (const [k, v] of Object.entries(attrs)) {
-      // data-foo-bar → dataset.fooBar
       const key = k.replace(/^data-/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       sel.dataset[key] = v;
     }
@@ -177,9 +198,9 @@ class PipelinePanel {
     lbl.textContent = '追加';
 
     const btnGamut = document.createElement('button');
-    btnGamut.className    = 'pipeline-add-btn';
-    btnGamut.dataset.add  = 'gamut';
-    btnGamut.textContent  = '＋ Gamut';
+    btnGamut.className   = 'pipeline-add-btn';
+    btnGamut.dataset.add = 'gamut';
+    btnGamut.textContent = '＋ Gamut';
 
     const btnTransfer = document.createElement('button');
     btnTransfer.className   = 'pipeline-add-btn';
@@ -190,7 +211,7 @@ class PipelinePanel {
     return row;
   }
 
-  // ── interaction ───────────────────────────────────────────────────────────
+  // ── click interaction ─────────────────────────────────────────────────────
 
   _handleClick(e) {
     const { pipeline } = this;
@@ -203,16 +224,10 @@ class PipelinePanel {
     }
 
     const togBtn = e.target.closest('.pipeline-toggle-btn');
-    if (togBtn) {
-      pipeline.toggle(+togBtn.dataset.i);
-      return;
-    }
+    if (togBtn) { pipeline.toggle(+togBtn.dataset.i); return; }
 
     const rmBtn = e.target.closest('.pipeline-remove-btn');
-    if (rmBtn) {
-      pipeline.remove(+rmBtn.dataset.i);
-      return;
-    }
+    if (rmBtn) { pipeline.remove(+rmBtn.dataset.i); return; }
 
     const addBtn = e.target.closest('[data-add]');
     if (addBtn) {
@@ -221,24 +236,68 @@ class PipelinePanel {
     }
   }
 
+  // ── select change interaction ─────────────────────────────────────────────
+
   _handleChange(e) {
     const sel = e.target;
     if (sel.dataset.i === undefined) return;
     const i     = +sel.dataset.i;
     const layer = this.pipeline.layers[i];
 
-    if ('gamutSrc' in sel.dataset) {
-      layer.setGamuts(sel.value, layer.dstGamut);
-    } else if ('gamutDst' in sel.dataset) {
-      layer.setGamuts(layer.srcGamut, sel.value);
-    } else if ('transferStd' in sel.dataset) {
-      layer.set(layer.direction, sel.value);
-    } else if ('transferDir' in sel.dataset) {
-      layer.set(sel.value, layer.standard);
-    } else {
-      return;
-    }
+    if      ('gamutSrc'     in sel.dataset) layer.setGamuts(sel.value, layer.dstGamut);
+    else if ('gamutDst'     in sel.dataset) layer.setGamuts(layer.srcGamut, sel.value);
+    else if ('transferSrc'  in sel.dataset) layer.set(sel.value, layer.dstStandard);
+    else if ('transferDst'  in sel.dataset) layer.set(layer.srcStandard, sel.value);
+    else return;
 
-    this.pipeline._emit(); // triggers App.js onChange → redraw + updateInfo
+    this.pipeline._emit();
+  }
+
+  // ── drag-and-drop reorder ─────────────────────────────────────────────────
+
+  _rowFromEvent(e) {
+    return e.target.closest('.pipeline-row[data-i]');
+  }
+
+  _onDragStart(e) {
+    const handle = e.target.closest('[data-drag-src]');
+    if (!handle) { e.preventDefault(); return; }
+    this._dragIndex = +handle.dataset.dragSrc;
+    e.dataTransfer.effectAllowed = 'move';
+    // Slight delay so the row renders before the ghost is captured
+    requestAnimationFrame(() => handle.closest('.pipeline-row')?.classList.add('dragging'));
+  }
+
+  _onDragOver(e) {
+    const row = this._rowFromEvent(e);
+    if (!row || this._dragIndex === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+
+    // Highlight drop target
+    this.container.querySelectorAll('.pipeline-row').forEach(r => r.classList.remove('drag-over'));
+    if (+row.dataset.i !== this._dragIndex) row.classList.add('drag-over');
+  }
+
+  _onDragLeave(e) {
+    const row = this._rowFromEvent(e);
+    row?.classList.remove('drag-over');
+  }
+
+  _onDrop(e) {
+    const row = this._rowFromEvent(e);
+    if (!row || this._dragIndex === null) return;
+    e.preventDefault();
+    const toIndex = +row.dataset.i;
+    if (toIndex !== this._dragIndex) {
+      this.pipeline.move(this._dragIndex, toIndex); // triggers onChange → render
+    }
+  }
+
+  _onDragEnd(e) {
+    this._dragIndex = null;
+    this.container.querySelectorAll('.pipeline-row').forEach(r => {
+      r.classList.remove('dragging', 'drag-over');
+    });
   }
 }
