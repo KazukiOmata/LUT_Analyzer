@@ -114,27 +114,34 @@ class PipelinePanel {
       lbl.textContent = layer.label;
       wrap.appendChild(lbl);
 
-    } else if (layer instanceof GamutTransform) {
-      wrap.appendChild(this._makeSelect(
-        GamutTransform.GAMUT_NAMES, layer.srcGamut,
-        { 'data-i': i, 'data-gamut-src': '' }, 'pipeline-select pipeline-select--wide',
+    } else if (layer instanceof ColorspaceTransform) {
+      // Input group: [Gamut▼] [Transfer▼]
+      const inGroup = document.createElement('div');
+      inGroup.className = 'pipeline-cs-group';
+      inGroup.appendChild(this._makeSelect(
+        GamutTransform.GAMUT_NAMES,             layer.srcGamut,
+        { 'data-i': i, 'data-cs-src-gamut': ''    }, 'pipeline-select pipeline-select--gamut',
       ));
-      wrap.appendChild(this._makeArrow());
-      wrap.appendChild(this._makeSelect(
-        GamutTransform.GAMUT_NAMES, layer.dstGamut,
-        { 'data-i': i, 'data-gamut-dst': '' }, 'pipeline-select pipeline-select--wide',
+      inGroup.appendChild(this._makeSelect(
+        TransferCurveTransform.STANDARD_NAMES,  layer.srcTransfer,
+        { 'data-i': i, 'data-cs-src-transfer': '' }, 'pipeline-select pipeline-select--transfer',
       ));
+      wrap.appendChild(inGroup);
 
-    } else if (layer instanceof TransferCurveTransform) {
-      wrap.appendChild(this._makeSelect(
-        TransferCurveTransform.STANDARD_NAMES, layer.srcStandard,
-        { 'data-i': i, 'data-transfer-src': '' }, 'pipeline-select pipeline-select--wide',
-      ));
       wrap.appendChild(this._makeArrow());
-      wrap.appendChild(this._makeSelect(
-        TransferCurveTransform.STANDARD_NAMES, layer.dstStandard,
-        { 'data-i': i, 'data-transfer-dst': '' }, 'pipeline-select pipeline-select--wide',
+
+      // Output group: [Gamut▼] [Transfer▼]
+      const outGroup = document.createElement('div');
+      outGroup.className = 'pipeline-cs-group';
+      outGroup.appendChild(this._makeSelect(
+        GamutTransform.GAMUT_NAMES,             layer.dstGamut,
+        { 'data-i': i, 'data-cs-dst-gamut': ''    }, 'pipeline-select pipeline-select--gamut',
       ));
+      outGroup.appendChild(this._makeSelect(
+        TransferCurveTransform.STANDARD_NAMES,  layer.dstTransfer,
+        { 'data-i': i, 'data-cs-dst-transfer': '' }, 'pipeline-select pipeline-select--transfer',
+      ));
+      wrap.appendChild(outGroup);
 
     } else {
       const lbl = document.createElement('span');
@@ -196,17 +203,12 @@ class PipelinePanel {
     lbl.className   = 'pipeline-add-label';
     lbl.textContent = '追加';
 
-    const btnGamut = document.createElement('button');
-    btnGamut.className   = 'pipeline-add-btn';
-    btnGamut.dataset.add = 'gamut';
-    btnGamut.textContent = '＋ Gamut';
+    const btnCS = document.createElement('button');
+    btnCS.className   = 'pipeline-add-btn';
+    btnCS.dataset.add = 'colorspace';
+    btnCS.textContent = '＋ Colorspace';
 
-    const btnTransfer = document.createElement('button');
-    btnTransfer.className   = 'pipeline-add-btn';
-    btnTransfer.dataset.add = 'transfer';
-    btnTransfer.textContent = '＋ Transfer';
-
-    row.append(lbl, btnGamut, btnTransfer);
+    row.append(lbl, btnCS);
     return row;
   }
 
@@ -229,9 +231,8 @@ class PipelinePanel {
     if (rmBtn) { pipeline.remove(+rmBtn.dataset.i); return; }
 
     const addBtn = e.target.closest('[data-add]');
-    if (addBtn) {
-      if (addBtn.dataset.add === 'gamut')    pipeline.add(new GamutTransform());
-      if (addBtn.dataset.add === 'transfer') pipeline.add(new TransferCurveTransform());
+    if (addBtn && addBtn.dataset.add === 'colorspace') {
+      pipeline.add(new ColorspaceTransform());
     }
   }
 
@@ -241,10 +242,10 @@ class PipelinePanel {
     const i     = +sel.dataset.i;
     const layer = this.pipeline.layers[i];
 
-    if      ('gamutSrc'    in sel.dataset) layer.setGamuts(sel.value, layer.dstGamut);
-    else if ('gamutDst'    in sel.dataset) layer.setGamuts(layer.srcGamut, sel.value);
-    else if ('transferSrc' in sel.dataset) layer.set(sel.value, layer.dstStandard);
-    else if ('transferDst' in sel.dataset) layer.set(layer.srcStandard, sel.value);
+    if      ('csSrcGamut'     in sel.dataset) layer.set(sel.value,       layer.srcTransfer, layer.dstGamut,    layer.dstTransfer);
+    else if ('csSrcTransfer'  in sel.dataset) layer.set(layer.srcGamut,  sel.value,         layer.dstGamut,    layer.dstTransfer);
+    else if ('csDstGamut'     in sel.dataset) layer.set(layer.srcGamut,  layer.srcTransfer, sel.value,         layer.dstTransfer);
+    else if ('csDstTransfer'  in sel.dataset) layer.set(layer.srcGamut,  layer.srcTransfer, layer.dstGamut,    sel.value);
     else return;
 
     this.pipeline._emit();

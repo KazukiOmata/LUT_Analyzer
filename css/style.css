@@ -613,15 +613,10 @@ main {
   color: #5588cc;
   border: 1px solid #253555;
 }
-.pipeline-type-gamut {
-  background: #2a1a08;
-  color: #cc7733;
-  border: 1px solid #3f2a10;
-}
-.pipeline-type-transfer {
-  background: #1c0a2a;
-  color: #9944cc;
-  border: 1px solid #2e103f;
+.pipeline-type-cs {
+  background: #0a2a25;
+  color: #33bbaa;
+  border: 1px solid #0f3f38;
 }
 
 /* Middle content wrapper (label / selects) */
@@ -645,29 +640,41 @@ main {
   white-space: nowrap;
 }
 
-/* Inline select for Gamut / Transfer */
+/* Colorspace src / dst group (gamut + transfer paired) */
+.pipeline-cs-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Inline selects */
 .pipeline-select {
   background: #111;
   border: 1px solid #2a2a2a;
   color: #aaa;
   font-size: 11px;
   font-family: monospace;
-  padding: 2px 5px;
+  padding: 2px 4px;
   border-radius: 3px;
   cursor: pointer;
   appearance: auto;
   min-width: 0;
-  flex-shrink: 1;
   transition: border-color 0.1s, color 0.1s;
 }
 .pipeline-select:hover  { border-color: #444; color: #ccc; }
 .pipeline-select:focus  { outline: none; border-color: #5599ee; }
-.pipeline-select--wide  { flex: 1; min-width: 80px; }
+/* Gamut dropdown — flex:1 inside its group */
+.pipeline-select--gamut    { flex: 1; }
+/* Transfer dropdown — fixed narrower size */
+.pipeline-select--transfer { flex: 0 0 auto; max-width: 90px; }
 
 .pipeline-arrow {
   color: #444;
   font-size: 12px;
   flex-shrink: 0;
+  padding: 0 2px;
 }
 
 /* Remove button */
@@ -720,5 +727,4 @@ main {
   white-space: nowrap;
 }
 .pipeline-add-btn:hover { background: #1e1e1e; color: #888; border-color: #444; }
-.pipeline-add-btn[data-add="gamut"]:hover    { color: #cc7733; border-color: #cc7733; }
-.pipeline-add-btn[data-add="transfer"]:hover { color: #9944cc; border-color: #9944cc; }
+.pipeline-add-btn[data-add="colorspace"]:hover { color: #33bbaa; border-color: #33bbaa; }

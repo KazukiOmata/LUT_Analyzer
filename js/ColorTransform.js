@@ -207,6 +207,64 @@ class TransferCurveTransform extends ColorTransform {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * Combined colorspace transform: src (gamut + transfer) → dst (gamut + transfer).
+ *
+ * Processing order per channel:
+ *   1. TransferCurveTransform._decodeFn(srcTransfer)  — encoded  → linear
+ *   2. GamutTransform matrix (srcGamut → dstGamut)    — primaries conversion
+ *   3. TransferCurveTransform._encodeFn(dstTransfer)  — linear   → encoded
+ *
+ * Use 'Linear' for srcTransfer or dstTransfer to skip that step.
+ * Use the same gamut for src and dst to skip the matrix step.
+ */
+class ColorspaceTransform extends ColorTransform {
+  /**
+   * @param {string} srcGamut     Source color primaries  (e.g. 'AP1', 'Rec.709')
+   * @param {string} srcTransfer  Source transfer curve   (e.g. 'ACEScct', 'S-Log3', 'Linear')
+   * @param {string} dstGamut     Destination primaries   (e.g. 'Rec.709')
+   * @param {string} dstTransfer  Destination transfer    (e.g. 'sRGB', 'Linear')
+   */
+  constructor(srcGamut = 'Rec.709', srcTransfer = 'Linear', dstGamut = 'Rec.709', dstTransfer = 'Linear') {
+    super('CS', `${srcGamut}/${srcTransfer} → ${dstGamut}/${dstTransfer}`);
+    this.srcGamut    = srcGamut;
+    this.srcTransfer = srcTransfer;
+    this.dstGamut    = dstGamut;
+    this.dstTransfer = dstTransfer;
+    this._matrix     = GamutTransform.computeMatrix(srcGamut, dstGamut);
+  }
+
+  apply(r, g, b) {
+    // 1. Decode input transfer (encoded → linear)
+    const decode = TransferCurveTransform._decodeFn(this.srcTransfer);
+    let lr = decode(r), lg = decode(g), lb = decode(b);
+
+    // 2. Gamut matrix (src primaries → dst primaries)
+    const m = this._matrix;
+    [lr, lg, lb] = [
+      m[0]*lr + m[1]*lg + m[2]*lb,
+      m[3]*lr + m[4]*lg + m[5]*lb,
+      m[6]*lr + m[7]*lg + m[8]*lb,
+    ];
+
+    // 3. Encode output transfer (linear → encoded)
+    const encode = TransferCurveTransform._encodeFn(this.dstTransfer);
+    return [encode(lr), encode(lg), encode(lb)];
+  }
+
+  /** Update any combination of the four parameters */
+  set(srcGamut, srcTransfer, dstGamut, dstTransfer) {
+    this.srcGamut    = srcGamut;
+    this.srcTransfer = srcTransfer;
+    this.dstGamut    = dstGamut;
+    this.dstTransfer = dstTransfer;
+    this._matrix     = GamutTransform.computeMatrix(srcGamut, dstGamut);
+    this.label       = `${srcGamut}/${srcTransfer} → ${dstGamut}/${dstTransfer}`;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
  * Ordered pipeline of ColorTransform layers.
  * Applies each enabled layer in sequence: out = layerN( ... layer1( layer0(rgb) ) )
  */
