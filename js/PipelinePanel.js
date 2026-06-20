@@ -17,9 +17,17 @@ class PipelinePanel {
    * @param {HTMLElement} container  The panel body element (e.g. #pipelineBody)
    * @param {Pipeline}    pipeline
    */
-  constructor(container, pipeline) {
+  /**
+   * @param {HTMLElement} container
+   * @param {Pipeline}    pipeline
+   * @param {Object}      [callbacks]
+   * @param {function}    [callbacks.onAddLUT]     Called when '＋ LUT' is clicked
+   * @param {function(i)} [callbacks.onReloadLUT]  Called when ⟳ on a LUT row is clicked
+   */
+  constructor(container, pipeline, callbacks = {}) {
     this.container  = container;
     this.pipeline   = pipeline;
+    this.callbacks  = callbacks;
 
     // Drag state
     this._dragIndex = null;
@@ -112,7 +120,14 @@ class PipelinePanel {
       lbl.className   = 'pipeline-label';
       lbl.title       = layer.label;
       lbl.textContent = layer.label;
-      wrap.appendChild(lbl);
+
+      const reload = document.createElement('button');
+      reload.className        = 'pipeline-reload-btn';
+      reload.dataset.reloadI  = i;
+      reload.title            = 'LUTファイルを差し替え';
+      reload.textContent      = '⟳';
+
+      wrap.append(lbl, reload);
 
     } else if (layer instanceof ColorspaceTransform) {
       // Input group: [Gamut▼] [Transfer▼]
@@ -203,12 +218,17 @@ class PipelinePanel {
     lbl.className   = 'pipeline-add-label';
     lbl.textContent = '追加';
 
+    const btnLUT = document.createElement('button');
+    btnLUT.className   = 'pipeline-add-btn';
+    btnLUT.dataset.add = 'lut';
+    btnLUT.textContent = '＋ LUT';
+
     const btnCS = document.createElement('button');
     btnCS.className   = 'pipeline-add-btn';
     btnCS.dataset.add = 'colorspace';
     btnCS.textContent = '＋ Colorspace';
 
-    row.append(lbl, btnCS);
+    row.append(lbl, btnLUT, btnCS);
     return row;
   }
 
@@ -230,9 +250,16 @@ class PipelinePanel {
     const rmBtn = e.target.closest('.pipeline-remove-btn');
     if (rmBtn) { pipeline.remove(+rmBtn.dataset.i); return; }
 
+    const reloadBtn = e.target.closest('[data-reload-i]');
+    if (reloadBtn) {
+      this.callbacks.onReloadLUT?.(+reloadBtn.dataset.reloadI);
+      return;
+    }
+
     const addBtn = e.target.closest('[data-add]');
-    if (addBtn && addBtn.dataset.add === 'colorspace') {
-      pipeline.add(new ColorspaceTransform());
+    if (addBtn) {
+      if (addBtn.dataset.add === 'colorspace') pipeline.add(new ColorspaceTransform());
+      if (addBtn.dataset.add === 'lut')        this.callbacks.onAddLUT?.();
     }
   }
 

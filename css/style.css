@@ -677,6 +677,24 @@ main {
   padding: 0 2px;
 }
 
+/* LUT reload button (⟳) */
+.pipeline-reload-btn {
+  background: none;
+  border: none;
+  color: #3a3a3a;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 0.1s, background 0.1s;
+}
+.pipeline-reload-btn:hover {
+  color: #5599ee;
+  background: #15202e;
+}
+
 /* Remove button */
 .pipeline-remove-btn {
   background: none;
@@ -727,4 +745,5 @@ main {
   white-space: nowrap;
 }
 .pipeline-add-btn:hover { background: #1e1e1e; color: #888; border-color: #444; }
+.pipeline-add-btn[data-add="lut"]:hover        { color: #5588cc; border-color: #5588cc; }
 .pipeline-add-btn[data-add="colorspace"]:hover { color: #33bbaa; border-color: #33bbaa; }

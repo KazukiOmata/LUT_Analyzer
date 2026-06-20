@@ -53,15 +53,18 @@ class App {
       else this.vectorScope.drawEmpty();
     });
 
-    // Interpolation toggle (Trilinear / Tetrahedral)
+    // Interpolation toggle (Trilinear / Tetrahedral) — applies to all 3D LUT layers
     document.getElementById('interpToggle').addEventListener('click', e => {
       const btn = e.target.closest('.std-btn');
       if (!btn) return;
       document.querySelectorAll('#interpToggle .std-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      const lutLayer = this.pipeline.firstLUT;
-      if (lutLayer) {
-        lutLayer.lutData.interp = btn.dataset.interp;
+      this.pipeline.layers.forEach(l => {
+        if (l instanceof LUTTransform && l.lutData.type === '3D') {
+          l.lutData.interp = btn.dataset.interp;
+        }
+      });
+      if (this.pipeline.layers.length > 0) {
         this._redraw();
         this._updateInspector(parseFloat(document.getElementById('inspectorSlider').value));
       }
@@ -93,6 +96,10 @@ class App {
     this._pipelinePanel = new PipelinePanel(
       document.getElementById('pipelineBody'),
       this.pipeline,
+      {
+        onAddLUT:    ()  => this._openLUTFilePicker({ append: true }),
+        onReloadLUT: (i) => this._openLUTFilePicker({ replaceIndex: i }),
+      },
     );
     this._pipelinePanel.render();
 
@@ -185,7 +192,30 @@ class App {
 
   // ── file loading ──────────────────────────────────────────────────────────
 
-  _loadFile(file) {
+  /**
+   * Open a file picker and load a LUT file.
+   * @param {Object}  [opts]
+   * @param {boolean} [opts.append=false]       Always add as a new layer (ignores existing LUTs)
+   * @param {number}  [opts.replaceIndex=-1]    Replace the layer at this pipeline index
+   */
+  _openLUTFilePicker({ append = false, replaceIndex = -1 } = {}) {
+    const input = document.createElement('input');
+    input.type   = 'file';
+    input.accept = '.cube,.3dl';
+    input.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) this._loadFile(file, { append, replaceIndex });
+    });
+    input.click();
+  }
+
+  /**
+   * @param {File}   file
+   * @param {Object} [opts]
+   * @param {boolean} [opts.append]        Append regardless of existing LUT layers
+   * @param {number}  [opts.replaceIndex]  Replace pipeline layer at this index
+   */
+  _loadFile(file, { append = false, replaceIndex = -1 } = {}) {
     const reader = new FileReader();
     reader.onload = e => {
       try {
@@ -193,15 +223,21 @@ class App {
         const lutData   = parser.parse(e.target.result, file.name);
         const transform = new LUTTransform(lutData);
 
-        // Replace existing LUT layer in-place to preserve ordering; append if none
-        const existingIdx = this.pipeline.layers.findIndex(l => l instanceof LUTTransform);
-        if (existingIdx >= 0) {
-          this.pipeline.replace(existingIdx, transform); // triggers onChange
+        if (replaceIndex >= 0) {
+          this.pipeline.replace(replaceIndex, transform);
+        } else if (append) {
+          this.pipeline.add(transform);
         } else {
-          this.pipeline.add(transform); // triggers onChange
+          // Drop-zone default: replace first LUT layer, or add if none exists
+          const existingIdx = this.pipeline.layers.findIndex(l => l instanceof LUTTransform);
+          if (existingIdx >= 0) {
+            this.pipeline.replace(existingIdx, transform);
+          } else {
+            this.pipeline.add(transform);
+          }
         }
 
-        // Reset interp toggle UI to match fresh LUT (always trilinear on load)
+        // Reset interp toggle to trilinear for the freshly loaded LUT
         document.querySelectorAll('#interpToggle .std-btn').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.interp === 'trilinear');
         });
@@ -226,19 +262,24 @@ class App {
   // ── info panel ────────────────────────────────────────────────────────────
 
   _updateInfo() {
-    const lutLayer = this.pipeline.firstLUT;
-    if (!lutLayer) {
-      document.getElementById('lutInfo').hidden    = true;
+    const lutLayers = this.pipeline.layers.filter(l => l instanceof LUTTransform);
+    if (lutLayers.length === 0) {
+      document.getElementById('lutInfo').hidden      = true;
       document.getElementById('interpToggle').hidden = true;
       return;
     }
-    const lutData = lutLayer.lutData;
+
+    // Show first LUT's metadata; suffix count if multiple
+    const lutData = lutLayers[0].lutData;
     const sizeStr = lutData.type === '3D'
       ? `${lutData.size}³ (${lutData.size ** 3} points)`
       : `${lutData.size} points`;
+    const nameStr = lutLayers.length > 1
+      ? `${lutData.filename}  (+${lutLayers.length - 1})`
+      : lutData.filename;
 
     document.getElementById('lutInfo').hidden       = false;
-    document.getElementById('infoName').textContent = lutData.filename;
+    document.getElementById('infoName').textContent = nameStr;
     document.getElementById('infoType').textContent = lutData.type;
     document.getElementById('infoSize').textContent = sizeStr;
     if (lutData.title) {
@@ -248,7 +289,7 @@ class App {
       document.getElementById('infoTitleRow').hidden = true;
     }
     document.getElementById('errorMsg').hidden     = true;
-    document.getElementById('interpToggle').hidden = (lutData.type !== '3D');
+    document.getElementById('interpToggle').hidden = !this.pipeline.has3DLUT;
   }
 
   _showError(msg) {
