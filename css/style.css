@@ -586,7 +586,16 @@ main {
   border: 1px solid #2e103f;
 }
 
-/* Label */
+/* Middle content wrapper (label / selects) */
+.pipeline-middle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Label (LUT) */
 .pipeline-label {
   font-size: 12px;
   font-family: monospace;
@@ -596,6 +605,31 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Inline select for Gamut / Transfer */
+.pipeline-select {
+  background: #111;
+  border: 1px solid #2a2a2a;
+  color: #aaa;
+  font-size: 11px;
+  font-family: monospace;
+  padding: 2px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+  appearance: auto;
+  min-width: 0;
+  flex-shrink: 1;
+  transition: border-color 0.1s, color 0.1s;
+}
+.pipeline-select:hover  { border-color: #444; color: #ccc; }
+.pipeline-select:focus  { outline: none; border-color: #5599ee; }
+.pipeline-select--wide  { flex: 1; min-width: 80px; }
+
+.pipeline-arrow {
+  color: #444;
+  font-size: 12px;
+  flex-shrink: 0;
 }
 
 /* Remove button */
