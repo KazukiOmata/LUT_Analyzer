@@ -1,0 +1,652 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #111;
+  color: #ccc;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+header {
+  background: #1a1a1a;
+  border-bottom: 1px solid #2a2a2a;
+  padding: 14px 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+h1 {
+  font-size: 17px;
+  font-weight: 600;
+  color: #eee;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+/* ── Drop zone ───────────────────────────────────────────────────────── */
+.drop-zone {
+  display: inline-block;
+  border: 2px dashed #3a3a3a;
+  border-radius: 8px;
+  padding: 8px 18px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #777;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  user-select: none;
+}
+.drop-zone:hover,
+.drop-zone.dragover {
+  border-color: #5599ee;
+  background: #1c2535;
+  color: #99bbff;
+}
+.drop-zone input[type="file"] { display: none; }
+.drop-zone strong { color: #88aaee; }
+.drop-zone small  { display: block; margin-top: 2px; color: #555; font-size: 11px; }
+
+/* ── Info table ──────────────────────────────────────────────────────── */
+#lutInfo {
+  font-size: 12px;
+  font-family: monospace;
+  border-collapse: collapse;
+}
+#lutInfo td { padding: 1px 8px 1px 0; color: #777; }
+#lutInfo td:last-child { color: #bbb; }
+
+#errorMsg {
+  font-size: 12px;
+  color: #e05555;
+  padding-top: 4px;
+}
+
+/* ── Main layout ─────────────────────────────────────────────────────── */
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* Row containing tone curve + resize handle + vectorscope */
+.panels-row {
+  display: flex;
+  gap: 0;
+  flex: 1;
+  min-height: 300px; /* prevents total collapse on small screens */
+}
+
+.panels-row .panel { flex: 1; min-width: 0; }
+
+/* ── Resize handle ───────────────────────────────────────────────────── */
+.resize-handle {
+  width: 8px;
+  background: #111;
+  border-left:  1px solid #1e1e1e;
+  border-right: 1px solid #1e1e1e;
+  cursor: col-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s;
+  user-select: none;
+}
+.resize-handle:hover,
+.resize-handle.dragging {
+  background: #1e2a3a;
+}
+.resize-grip {
+  color: #333;
+  font-size: 12px;
+  pointer-events: none;
+  transition: color 0.15s;
+}
+.resize-handle:hover .resize-grip,
+.resize-handle.dragging .resize-grip {
+  color: #5599ee;
+}
+
+@media (max-width: 760px) {
+  .panels-row    { flex-direction: column; }
+  .resize-handle { display: none; }
+}
+
+/* ── Panels ──────────────────────────────────────────────────────────── */
+.panel {
+  background: #161616;
+  border: 1px solid #222;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Panel collapse: hide everything below the header */
+.panel.collapsed > *:not(.panel-title):not(.panel-header) {
+  display: none !important;
+}
+.panel.collapsed { flex: none; }
+
+/* Panel title bar (with collapse toggle) */
+.panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #555;
+  padding: 7px 8px 7px 14px;
+  border-bottom: 1px solid #1e1e1e;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel.collapsed .panel-title { border-bottom-color: transparent; }
+
+/* Panel header with controls (title + std-toggle + collapse button) */
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 14px;
+  border-bottom: 1px solid #1e1e1e;
+  flex-shrink: 0;
+  flex-wrap: wrap; /* std-toggle can wrap on narrow panels */
+}
+.panel.collapsed .panel-header { border-bottom-color: transparent; flex-wrap: nowrap; }
+
+.panel-header-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #555;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Panel collapse toggle button ────────────────────────────────────── */
+.panel-toggle {
+  background: none;
+  border: none;
+  color: #444;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  transition: color 0.12s, transform 0.2s;
+}
+.panel-toggle:hover { color: #888; }
+.panel.collapsed .panel-toggle { transform: rotate(-90deg); }
+
+/* Standard toggle pill */
+.std-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #111;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.std-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.std-group-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3a3a3a;
+  white-space: nowrap;
+  margin-right: 2px;
+  padding-left: 2px;
+}
+
+.std-sep {
+  color: #2a2a2a;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  user-select: none;
+}
+
+.std-btn {
+  background: transparent;
+  border: none;
+  color: #555;
+  font-size: 11px;
+  font-family: monospace;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+  white-space: nowrap;
+}
+.std-btn:hover {
+  background: #1e1e1e;
+  color: #888;
+}
+.std-btn.active[data-std="BT.601"] {
+  background: #1a1e30;
+  color: #5577ee;
+}
+.std-btn.active[data-std="BT.709"] {
+  background: #1a2a1a;
+  color: #55c855;
+}
+.std-btn.active[data-std="BT.2020"] {
+  background: #2a1e0a;
+  color: #cc9944;
+}
+.std-btn.active[data-std="NTSC"] {
+  background: #2a1a10;
+  color: #dd6644;
+}
+.std-btn.active[data-std="PAL"] {
+  background: #10182a;
+  color: #6688ee;
+}
+.std-btn.active[data-interp="trilinear"] {
+  background: #1a1e2a;
+  color: #88aadd;
+}
+.std-btn.active[data-interp="tetrahedral"] {
+  background: #1a2a2a;
+  color: #44bbbb;
+}
+
+/* ── Canvases ────────────────────────────────────────────────────────── */
+
+/* Tone curve – fills its panel height */
+#toneCurveCanvas {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 200px;
+}
+
+/* Vector scope – fills its panel height absolutely */
+.vectorscope-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+#vectorScopeCanvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Inspector ───────────────────────────────────────────────────────── */
+/* (no grid-column needed: main is now flex-column) */
+
+.inspector-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  flex-wrap: wrap;
+}
+
+.inspector-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #555;
+  white-space: nowrap;
+  width: 44px;
+  flex-shrink: 0;
+}
+
+/* Range slider */
+#inspectorSlider {
+  flex: 1;
+  min-width: 80px;
+  accent-color: #5599ee;
+  cursor: pointer;
+}
+
+/* Number input */
+#inspectorValue {
+  width: 76px;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 5px;
+  color: #ccc;
+  font-size: 13px;
+  font-family: monospace;
+  padding: 4px 8px;
+  text-align: right;
+  flex-shrink: 0;
+}
+#inspectorValue:focus {
+  outline: none;
+  border-color: #5599ee;
+}
+
+/* Color swatch */
+.swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 5px;
+  border: 1px solid #333;
+  background: #222;
+  flex-shrink: 0;
+}
+
+/* Divider arrow between input and output rows */
+.inspector-divider {
+  font-size: 12px;
+  color: #444;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Output channel values */
+.output-values {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.ch {
+  font-size: 12px;
+  font-family: monospace;
+  white-space: nowrap;
+}
+.ch strong {
+  font-size: 14px;
+  margin-left: 4px;
+}
+.ch em {
+  font-style: normal;
+  font-size: 11px;
+  color: #555;
+  margin-left: 2px;
+}
+
+.ch-r { color: #e05555; }
+.ch-g { color: #55c855; }
+.ch-b { color: #5577ee; }
+.ch-y { color: #aaa; }
+
+/* IRE display next to input slider */
+.ire-tag {
+  font-size: 12px;
+  font-family: monospace;
+  color: #888;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 64px;
+  text-align: right;
+}
+.ire-tag span {
+  color: #bbb;
+  font-size: 14px;
+}
+
+/* IRE inline next to Y output */
+.ire-inline {
+  font-size: 11px;
+  font-family: monospace;
+  color: #5599ee;
+  margin-left: 4px;
+}
+
+/* Luma formula definition bar */
+.luma-def {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0 2px;
+  border-top: 1px solid #1e1e1e;
+  font-size: 11px;
+  font-family: monospace;
+  color: #555;
+}
+
+.luma-def-title {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #444;
+  white-space: nowrap;
+  margin-right: 4px;
+}
+
+.luma-def-item {
+  white-space: nowrap;
+  color: #555;
+}
+
+.luma-def-sep {
+  color: #333;
+}
+
+.luma-use {
+  color: #3a3a3a;
+  margin-left: 4px;
+}
+
+.luma-std {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-right: 5px;
+  letter-spacing: 0.05em;
+}
+.luma-std.bt709 {
+  background: #1e2a1e;
+  color: #55c855;
+  border: 1px solid #2a3f2a;
+}
+.luma-std.bt601 {
+  background: #1e1e2a;
+  color: #5577ee;
+  border: 1px solid #2a2a3f;
+}
+.luma-std.bt2020 {
+  background: #2a1e0a;
+  color: #cc9944;
+  border: 1px solid #3f2a0a;
+}
+
+.ch-y2020 { color: #cc9944; }
+
+/* ── Pipeline Panel ──────────────────────────────────────────────────── */
+
+.pipeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 10px;
+}
+
+.pipeline-empty {
+  font-size: 12px;
+  color: #3a3a3a;
+  padding: 6px 4px;
+  text-align: center;
+}
+
+/* Layer row */
+.pipeline-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #1a1a1a;
+  border: 1px solid #222;
+  min-height: 32px;
+  transition: opacity 0.15s;
+}
+.pipeline-row.disabled { opacity: 0.38; }
+
+/* Up / Down order buttons */
+.pipeline-order {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.pipeline-order-btn {
+  background: none;
+  border: none;
+  color: #3a3a3a;
+  font-size: 8px;
+  line-height: 1.2;
+  cursor: pointer;
+  padding: 1px 3px;
+  border-radius: 2px;
+  transition: color 0.1s;
+}
+.pipeline-order-btn:hover:not([disabled]) { color: #888; }
+.pipeline-order-btn[disabled] { opacity: 0.18; cursor: default; }
+
+/* Enable / disable toggle */
+.pipeline-toggle-btn {
+  background: none;
+  border: none;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 3px;
+  flex-shrink: 0;
+  transition: color 0.1s;
+}
+.pipeline-toggle-btn.on  { color: #55c855; }
+.pipeline-toggle-btn.off { color: #3a3a3a; }
+.pipeline-toggle-btn:hover.on  { color: #77ee77; }
+.pipeline-toggle-btn:hover.off { color: #666; }
+
+/* Type badge */
+.pipeline-type-badge {
+  font-size: 9px;
+  font-weight: 700;
+  font-family: monospace;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+.pipeline-type-lut {
+  background: #17213a;
+  color: #5588cc;
+  border: 1px solid #253555;
+}
+.pipeline-type-gamut {
+  background: #2a1a08;
+  color: #cc7733;
+  border: 1px solid #3f2a10;
+}
+.pipeline-type-transfer {
+  background: #1c0a2a;
+  color: #9944cc;
+  border: 1px solid #2e103f;
+}
+
+/* Label */
+.pipeline-label {
+  font-size: 12px;
+  font-family: monospace;
+  color: #999;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Remove button */
+.pipeline-remove-btn {
+  background: none;
+  border: none;
+  color: #3a3a3a;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 3px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 0.1s, background 0.1s;
+}
+.pipeline-remove-btn:hover {
+  color: #e05555;
+  background: #2a1515;
+}
+
+/* Add-layer row */
+.pipeline-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 0;
+  border-top: 1px solid #1e1e1e;
+  margin-top: 2px;
+}
+.pipeline-add-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #333;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+.pipeline-add-btn {
+  background: #161616;
+  border: 1px solid #2a2a2a;
+  color: #555;
+  font-size: 11px;
+  font-family: monospace;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+  white-space: nowrap;
+}
+.pipeline-add-btn:hover { background: #1e1e1e; color: #888; border-color: #444; }
+.pipeline-add-btn[data-add="gamut"]:hover    { color: #cc7733; border-color: #cc7733; }
+.pipeline-add-btn[data-add="transfer"]:hover { color: #9944cc; border-color: #9944cc; }

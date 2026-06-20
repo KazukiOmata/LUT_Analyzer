@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LUT Analyzer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+  <h1>LUT Analyzer</h1>
+
+  <label class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".cube,.3dl">
+    LUT ファイルをドロップ、または <strong>クリックして開く</strong>
+    <small>対応形式: .cube &nbsp;/&nbsp; .3dl</small>
+  </label>
+
+  <table id="lutInfo" hidden>
+    <tr><td>File</td><td id="infoName">—</td></tr>
+    <tr id="infoTitleRow" hidden><td>Title</td><td id="infoTitle">—</td></tr>
+    <tr><td>Type</td><td id="infoType">—</td></tr>
+    <tr><td>Size</td><td id="infoSize">—</td></tr>
+  </table>
+
+  <div class="std-toggle" id="interpToggle" hidden>
+    <span class="std-group-label">Interp</span>
+    <button class="std-btn active" data-interp="trilinear">Trilinear</button>
+    <button class="std-btn"        data-interp="tetrahedral">Tetrahedral</button>
+  </div>
+
+  <div id="errorMsg" hidden></div>
+</header>
+
+<main>
+
+  <!-- ── Pipeline ──────────────────────────────────────────────────────── -->
+  <div class="panel" id="pipelinePanel">
+    <div class="panel-title">
+      <span>Pipeline — Processing Chain</span>
+      <button class="panel-toggle" data-panel="pipelinePanel" title="折りたたむ">▾</button>
+    </div>
+    <div class="pipeline-body" id="pipelineBody"></div>
+  </div>
+
+  <!-- ── Tone Curve + Vector Scope (resizable) ─────────────────────────── -->
+  <div class="panels-row" id="panelsRow">
+
+    <div class="panel" id="toneCurvePanel">
+      <div class="panel-title">
+        <span>Tone Curve — R / G / B / Y<sub>BT.709</sub> (gray ramp)</span>
+        <button class="panel-toggle" data-panel="toneCurvePanel" title="折りたたむ">▾</button>
+      </div>
+      <canvas id="toneCurveCanvas"></canvas>
+    </div>
+
+    <div class="resize-handle" id="resizeHandle" title="ドラッグでサイズ変更 / ダブルクリックでリセット">
+      <span class="resize-grip">⋮</span>
+    </div>
+
+    <div class="panel" id="vectorScopePanel">
+      <div class="panel-header">
+        <span class="panel-header-title">Vector Scope — 50%/75%/100% RGBCMY</span>
+        <div class="std-toggle" id="vecStdToggle">
+          <div class="std-group">
+            <span class="std-group-label">Component</span>
+            <button class="std-btn active" data-std="BT.601">BT.601</button>
+            <button class="std-btn" data-std="BT.709">BT.709</button>
+            <button class="std-btn" data-std="BT.2020">BT.2020</button>
+          </div>
+          <span class="std-sep">|</span>
+          <div class="std-group">
+            <span class="std-group-label">Composite</span>
+            <button class="std-btn" data-std="NTSC">NTSC</button>
+            <button class="std-btn" data-std="PAL">PAL</button>
+          </div>
+        </div>
+        <button class="panel-toggle" data-panel="vectorScopePanel" title="折りたたむ">▾</button>
+      </div>
+      <div class="vectorscope-wrap">
+        <canvas id="vectorScopeCanvas"></canvas>
+      </div>
+    </div>
+
+  </div><!-- /panels-row -->
+
+  <!-- ── Inspector ─────────────────────────────────────────────────────── -->
+  <div class="panel" id="inspectorPanel">
+    <div class="panel-title">
+      <span>Inspector — Grayscale Input → LUT Output</span>
+      <button class="panel-toggle" data-panel="inspectorPanel" title="折りたたむ">▾</button>
+    </div>
+    <div class="inspector-body">
+
+      <div class="inspector-row">
+        <span class="inspector-label">Input</span>
+        <input type="range" id="inspectorSlider" min="0" max="1" step="0.001" value="0.500">
+        <input type="number" id="inspectorValue" min="0" max="1" step="0.001" value="0.500">
+        <span class="ire-tag"><span id="inputIRE">50.0</span> IRE</span>
+        <div class="swatch" id="inputSwatch"></div>
+      </div>
+
+      <div class="inspector-divider">↓ LUT</div>
+
+      <div class="inspector-row">
+        <span class="inspector-label">Output</span>
+        <div class="output-values">
+          <span class="ch ch-r">R <strong id="outR">—</strong> <em id="outR8">—</em></span>
+          <span class="ch ch-g">G <strong id="outG">—</strong> <em id="outG8">—</em></span>
+          <span class="ch ch-b">B <strong id="outB">—</strong> <em id="outB8">—</em></span>
+          <span class="ch ch-y">Y<sub>BT.709</sub> <strong id="outY">—</strong> <em id="outY8">—</em> <span class="ire-inline" id="outYIRE">—</span></span>
+          <span class="ch ch-y2020">Y<sub>BT.2020</sub> <strong id="outY2020">—</strong> <em id="outY20208">—</em> <span class="ire-inline" id="outY2020IRE">—</span></span>
+        </div>
+        <div class="swatch" id="outputSwatch"></div>
+      </div>
+
+      <!-- Luma formula definitions -->
+      <div class="luma-def">
+        <span class="luma-def-title">Luma 定義</span>
+        <span class="luma-def-item">
+          <span class="luma-std bt709">BT.709</span>
+          Y = 0.2126·R + 0.7152·G + 0.0722·B
+          <span class="luma-use">(トーンカーブ / Inspector)</span>
+        </span>
+        <span class="luma-def-sep">|</span>
+        <span class="luma-def-item">
+          <span class="luma-std bt601">BT.601</span>
+          Y = 0.299·R + 0.587·G + 0.114·B
+          <span class="luma-use">(Vectorscope Cb/Cr)</span>
+        </span>
+        <span class="luma-def-sep">|</span>
+        <span class="luma-def-item">
+          <span class="luma-std bt2020">BT.2020</span>
+          Y = 0.2627·R + 0.6780·G + 0.0593·B
+          <span class="luma-use">(トーンカーブ破線 / Inspector)</span>
+        </span>
+      </div>
+
+    </div>
+  </div><!-- /inspector -->
+
+</main>
+
+<script src="js/LUTData.js"></script>
+<script src="js/LUTParsers.js"></script>
+<script src="js/ColorTransform.js"></script>
+<script src="js/ToneCurveRenderer.js"></script>
+<script src="js/VectorScopeRenderer.js"></script>
+<script src="js/PanelResizer.js"></script>
+<script src="js/PipelinePanel.js"></script>
+<script src="js/App.js"></script>
+
+</body>
+</html>
