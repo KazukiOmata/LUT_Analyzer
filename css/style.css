@@ -532,11 +532,34 @@ main {
   padding: 0 3px;
   flex-shrink: 0;
   user-select: none;
+  touch-action: none;
   transition: color 0.1s;
 }
 .pipeline-drag-handle:hover { color: #666; }
-.pipeline-row.dragging  { opacity: 0.4; }
-.pipeline-row.drag-over { outline: 1px solid #5599ee; background: #1a2030; }
+
+/* Source row while dragging */
+.pipeline-row.pipeline-dragging {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+/* Drop indicator lines */
+.pipeline-row.drag-over-top    { box-shadow: 0 -2px 0 #5599ee; }
+.pipeline-row.drag-over-bottom { box-shadow:  0 2px 0 #5599ee; }
+
+/* Floating ghost clone that follows the pointer */
+.pipeline-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  border-radius: 5px;
+  border: 1px solid #5599ee !important;
+  background: #1e2836 !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(85, 153, 238, 0.3);
+  transform: scale(1.025);
+  opacity: 0.95;
+  transition: none;
+}
 
 /* Up / Down order buttons */
 .pipeline-order {
