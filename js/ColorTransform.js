@@ -97,31 +97,12 @@ class GamutTransform extends ColorTransform {
    * @returns {number[]} 9-element row-major matrix
    */
   static computeMatrix(src, dst) {
-    if (src === dst) return [1,0,0, 0,1,0, 0,0,1];
-    // TODO: implement Bradford-adapted gamut matrices per GAMUT_XY entries
-    return [1,0,0, 0,1,0, 0,0,1];
-  }
-
-  /**
-   * CIE xy chromaticities of primaries (R,G,B) and white point (W) per gamut.
-   * Add new gamuts here; computeMatrix() will use them automatically once implemented.
-   *
-   * Format: { r:[x,y], g:[x,y], b:[x,y], w:[x,y] }
-   */
-  static get GAMUT_XY() {
-    return {
-      'Rec.709':  { r:[0.64,0.33], g:[0.30,0.60], b:[0.15,0.06], w:[0.3127,0.3290] }, // D65
-      'Rec.2020': { r:[0.708,0.292], g:[0.170,0.797], b:[0.131,0.046], w:[0.3127,0.3290] }, // D65
-      'P3-D65':   { r:[0.680,0.320], g:[0.265,0.690], b:[0.150,0.060], w:[0.3127,0.3290] }, // D65
-      'P3-DCI':   { r:[0.680,0.320], g:[0.265,0.690], b:[0.150,0.060], w:[0.314,0.351]   }, // DCI
-      'AP0':      { r:[0.7347,0.2653], g:[0.0000,1.0000], b:[0.0001,-0.0770], w:[0.32168,0.33767] }, // D60
-      'AP1':      { r:[0.713,0.293], g:[0.165,0.830], b:[0.128,0.044], w:[0.32168,0.33767] }, // D60
-    };
+    return ColorspaceRegistry.computeGamutMatrix(src, dst);
   }
 
   /** List of known gamut names (for UI dropdowns) */
   static get GAMUT_NAMES() {
-    return Object.keys(GamutTransform.GAMUT_XY);
+    return ColorspaceRegistry.gamutNames;
   }
 }
 
@@ -163,44 +144,17 @@ class TransferCurveTransform extends ColorTransform {
     this.label       = `${srcStandard} → ${dstStandard}`;
   }
 
-  /**
-   * Return a decode function (encoded → linear) for the given standard.
-   *
-   * Implementation guide:
-   *   sRGB    : v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)^2.4
-   *   BT.709  : v<0.081    ? v/4.5   : ((v+0.099)/1.099)^(1/0.45)
-   *   PQ      : SMPTE ST 2084 inverse EOTF (maps [0,1] → [0, 10000 nit relative])
-   *   HLG     : ARIB STD-B67 EOTF
-   *   S-Log3  : Sony S-Log3 to linear
-   *   S-Log2  : Sony S-Log2 to linear
-   *   Log3G10 : RED Log3G10 to linear
-   *   ACEScct : ACEScct to linear
-   *   ACEScc  : ACEScc to linear
-   *   Linear  : identity (no-op)
-   *
-   * @param {string} standard
-   * @returns {function(number): number}
-   */
   static _decodeFn(standard) {
-    // TODO: implement per standard
-    return v => v; // identity placeholder
+    return ColorspaceRegistry.getTransfer(standard).decode;
   }
 
-  /**
-   * Return an encode function (linear → encoded) for the given standard.
-   * Inverse of _decodeFn. See implementation guide above (reversed direction).
-   *
-   * @param {string} standard
-   * @returns {function(number): number}
-   */
   static _encodeFn(standard) {
-    // TODO: implement per standard
-    return v => v; // identity placeholder
+    return ColorspaceRegistry.getTransfer(standard).encode;
   }
 
   /** All selectable transfer curve names */
   static get STANDARD_NAMES() {
-    return ['Linear', 'sRGB', 'BT.709', 'PQ', 'HLG', 'S-Log3', 'S-Log2', 'Log3G10', 'ACEScct', 'ACEScc'];
+    return ColorspaceRegistry.transferNames;
   }
 }
 
