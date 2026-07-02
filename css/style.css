@@ -804,9 +804,16 @@ main {
 /* Linear value column */
 .exposure-table td.exp-linear { color: #aaa; }
 .exposure-table tr.exp-mid td.exp-linear { color: #eee; font-weight: 600; }
-/* Pipeline output column */
-.exposure-table td.exp-pipe { color: #7799cc; }
-.exposure-table tr.exp-mid td.exp-pipe   { color: #88bbee; font-weight: 600; }
+/* Pipeline output columns */
+.exposure-table td.exp-pipe   { color: #8899bb; }
+.exposure-table td.exp-pipe.exp-r { color: #cc6655; }
+.exposure-table td.exp-pipe.exp-g { color: #66aa66; }
+.exposure-table td.exp-pipe.exp-b { color: #5588cc; }
+.exposure-table td.exp-pipe.exp-y { color: #aaaaaa; }
+.exposure-table tr.exp-mid td.exp-pipe.exp-r { color: #ee8877; font-weight: 600; }
+.exposure-table tr.exp-mid td.exp-pipe.exp-g { color: #88cc88; font-weight: 600; }
+.exposure-table tr.exp-mid td.exp-pipe.exp-b { color: #77aaee; font-weight: 600; }
+.exposure-table tr.exp-mid td.exp-pipe.exp-y { color: #dddddd; font-weight: 600; }
 /* Out-of-range values */
 .exposure-table td.exp-clip { color: #cc5544; }
 .exposure-table td.exp-neg  { color: #996633; }

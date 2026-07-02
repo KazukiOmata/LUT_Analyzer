@@ -316,7 +316,7 @@ class App {
       + '<th>Stop</th>'
       + '<th>Linear (AP0)</th>';
     curves.forEach(name => { th += `<th>${name}</th>`; });
-    if (hasPipe) th += '<th>Pipeline Y<sub>BT.709</sub></th>';
+    if (hasPipe) th += '<th>Out R</th><th>Out G</th><th>Out B</th><th>Out Y<sub>BT.709</sub></th>';
     th += '</tr>';
     thead.innerHTML = th;
 
@@ -328,6 +328,11 @@ class App {
       if (v >= 1)     return v.toFixed(4);
       if (v >= 0.001) return v.toFixed(5);
       return v.toExponential(3);
+    };
+    const fmtOut = (v, extraCls = '') => {
+      if (!isFinite(v)) return `<td class="exp-pipe exp-neg${extraCls}">—</td>`;
+      const cls = v > 1 ? ' exp-clip' : v < 0 ? ' exp-neg' : '';
+      return `<td class="exp-pipe${cls}${extraCls}">${v.toFixed(4)}</td>`;
     };
 
     let rows = '';
@@ -355,12 +360,14 @@ class App {
         }
       });
 
-      // Pipeline output column
+      // Pipeline output: R, G, B, Y
       if (hasPipe) {
         const [r, g, b] = this.pipeline.apply(linear, linear, linear);
         const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        const cls = 'exp-pipe' + (y > 1 ? ' exp-clip' : y < 0 ? ' exp-neg' : '');
-        row += `<td class="${cls}">${y.toFixed(4)}</td>`;
+        row += fmtOut(r, ' exp-r');
+        row += fmtOut(g, ' exp-g');
+        row += fmtOut(b, ' exp-b');
+        row += fmtOut(y, ' exp-y');
       }
 
       row += '</tr>';
