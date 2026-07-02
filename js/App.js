@@ -13,6 +13,7 @@ class App {
     this._setupResizer();
     this._setupInspector();
     this._setupPipeline();
+    this._setupExposureTable();
     this.toneCurve.drawEmpty();
     this.vectorScope.drawEmpty();
   }
@@ -108,6 +109,7 @@ class App {
       this._redraw();
       this._updateInfo();
       this._updateInspector(parseFloat(document.getElementById('inspectorSlider').value));
+      this._updateExposureTable();
     });
   }
 
@@ -290,6 +292,81 @@ class App {
     }
     document.getElementById('errorMsg').hidden     = true;
     document.getElementById('interpToggle').hidden = !this.pipeline.has3DLUT;
+  }
+
+  // ── Exposure reference table ──────────────────────────────────────────────
+
+  // Transfer curves shown as encoded-value columns
+  static _EXP_CURVES = ['S-Log3', 'LogC3', 'V-Log', 'ACEScct'];
+
+  _setupExposureTable() {
+    this._updateExposureTable();
+  }
+
+  _updateExposureTable() {
+    const MID     = 0.18;          // ACES AP0 Linear scene-referred middle grey
+    const STOP_LO = -8;
+    const STOP_HI =  8;
+    const curves  = App._EXP_CURVES;
+    const hasPipe = this.pipeline.layers.length > 0;
+
+    // ── Header ─────────────────────────────────────────────────────────────
+    const thead = document.getElementById('exposureTableHead');
+    let th = '<tr>'
+      + '<th>Stop</th>'
+      + '<th>Linear (AP0)</th>';
+    curves.forEach(name => { th += `<th>${name}</th>`; });
+    if (hasPipe) th += '<th>Pipeline Y<sub>BT.709</sub></th>';
+    th += '</tr>';
+    thead.innerHTML = th;
+
+    // ── Body ───────────────────────────────────────────────────────────────
+    const tbody = document.getElementById('exposureTableBody');
+    const fmtLin = v => {
+      if (v >= 100)   return v.toFixed(1);
+      if (v >= 10)    return v.toFixed(2);
+      if (v >= 1)     return v.toFixed(4);
+      if (v >= 0.001) return v.toFixed(5);
+      return v.toExponential(3);
+    };
+
+    let rows = '';
+    for (let stop = STOP_HI; stop >= STOP_LO; stop--) {
+      const linear  = MID * Math.pow(2, stop);
+      const isMid   = stop === 0;
+      const rowCls  = isMid ? 'exp-mid' : (stop > 0 ? 'exp-hi' : 'exp-lo');
+      const stopLbl = stop === 0 ? '±0' : (stop > 0 ? `+${stop}` : `${stop}`);
+
+      let row = `<tr class="${rowCls}">`;
+      row += `<td>${stopLbl}</td>`;
+      row += `<td class="exp-linear">${fmtLin(linear)}</td>`;
+
+      // Log-encoded columns
+      curves.forEach(name => {
+        const enc = ColorspaceRegistry.getTransfer(name).encode(linear);
+        if (!isFinite(enc)) {
+          row += `<td class="exp-neg">—</td>`;
+        } else if (enc < 0) {
+          row += `<td class="exp-neg">${enc.toFixed(3)}</td>`;
+        } else if (enc > 1) {
+          row += `<td class="exp-clip">${enc.toFixed(3)}</td>`;
+        } else {
+          row += `<td>${enc.toFixed(3)}</td>`;
+        }
+      });
+
+      // Pipeline output column
+      if (hasPipe) {
+        const [r, g, b] = this.pipeline.apply(linear, linear, linear);
+        const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const cls = 'exp-pipe' + (y > 1 ? ' exp-clip' : y < 0 ? ' exp-neg' : '');
+        row += `<td class="${cls}">${y.toFixed(4)}</td>`;
+      }
+
+      row += '</tr>';
+      rows += row;
+    }
+    tbody.innerHTML = rows;
   }
 
   _showError(msg) {

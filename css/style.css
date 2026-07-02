@@ -747,3 +747,66 @@ main {
 .pipeline-add-btn:hover { background: #1e1e1e; color: #888; border-color: #444; }
 .pipeline-add-btn[data-add="lut"]:hover        { color: #5588cc; border-color: #5588cc; }
 .pipeline-add-btn[data-add="colorspace"]:hover { color: #33bbaa; border-color: #33bbaa; }
+
+/* ── Exposure Reference Table ────────────────────────────────────────── */
+.exposure-table-wrap {
+  overflow-x: auto;
+  padding: 4px 0 6px;
+}
+.exposure-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.exposure-table th {
+  background: #161616;
+  color: #666;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: right;
+  padding: 5px 10px;
+  border-bottom: 1px solid #222;
+  border-right: 1px solid #1c1c1c;
+  position: sticky;
+  top: 0;
+}
+.exposure-table th:first-child { text-align: center; }
+.exposure-table td {
+  padding: 3px 10px;
+  text-align: right;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  color: #888;
+  border-right: 1px solid #1a1a1a;
+  border-bottom: 1px solid #161616;
+}
+.exposure-table td:first-child {
+  text-align: center;
+  font-weight: 700;
+  color: #555;
+  min-width: 40px;
+}
+/* Mid-grey row highlight */
+.exposure-table tr.exp-mid td {
+  background: #1c2020;
+  color: #bbb;
+  border-bottom: 1px solid #2a3a3a;
+}
+.exposure-table tr.exp-mid td:first-child {
+  color: #44cc99;
+}
+/* Positive / negative stop tinting */
+.exposure-table tr.exp-hi td:first-child  { color: #666; }
+.exposure-table tr.exp-lo td:first-child  { color: #444; }
+/* Linear value column */
+.exposure-table td.exp-linear { color: #aaa; }
+.exposure-table tr.exp-mid td.exp-linear { color: #eee; font-weight: 600; }
+/* Pipeline output column */
+.exposure-table td.exp-pipe { color: #7799cc; }
+.exposure-table tr.exp-mid td.exp-pipe   { color: #88bbee; font-weight: 600; }
+/* Out-of-range values */
+.exposure-table td.exp-clip { color: #cc5544; }
+.exposure-table td.exp-neg  { color: #996633; }
