@@ -45,6 +45,15 @@ h1 {
   padding-top: 2px;
 }
 
+.version-tag {
+  font-size: 10px;
+  font-family: 'Fira Code', monospace;
+  color: #4a4640;
+  align-self: center;
+  margin-left: auto;
+  letter-spacing: 0.04em;
+}
+
 /* ── Drop zone ───────────────────────────────────────────────────────── */
 .drop-zone {
   display: inline-block;
