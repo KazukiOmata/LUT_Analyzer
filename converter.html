@@ -61,6 +61,26 @@
     </div>
   </div>
 
+  <!-- ── Options ──────────────────────────────────────────────────────── -->
+  <div class="panel" id="optionsPanel" hidden>
+    <div class="panel-title"><span>Options</span></div>
+    <div class="panel-body options-body">
+
+      <label class="option-row" id="decimalOption">
+        <span class="option-toggle-track" id="decimalToggle">
+          <span class="option-toggle-thumb"></span>
+        </span>
+        <input type="checkbox" id="decimalCheck" hidden>
+        <div class="option-text">
+          <span class="option-name">Decimal Notation</span>
+          <span class="option-desc">指数表現 (e.g. <code>6.10361e-05</code>) を小数点表記 (<code>0.0000610361</code>) に変換</span>
+          <span class="option-count" id="expCount" hidden></span>
+        </div>
+      </label>
+
+    </div>
+  </div>
+
   <!-- ── Actions ─────────────────────────────────────────────────────── -->
   <div class="panel" id="actionPanel" hidden>
     <div class="panel-title"><span>Export</span></div>
@@ -88,10 +108,21 @@
   const dstSelect  = document.getElementById('dstOrder');
   const srcVisual  = document.getElementById('srcVisual');
   const dstVisual  = document.getElementById('dstVisual');
-  const convertBtn = document.getElementById('convertBtn');
-  const statusMsg  = document.getElementById('statusMsg');
+  const optionsPanel = document.getElementById('optionsPanel');
+  const decimalCheck = document.getElementById('decimalCheck');
+  const decimalToggle= document.getElementById('decimalToggle');
+  const expCountEl   = document.getElementById('expCount');
+  const convertBtn   = document.getElementById('convertBtn');
+  const statusMsg    = document.getElementById('statusMsg');
 
   let currentLut = null;
+  let rawText    = null;
+
+  // ── Decimal toggle ────────────────────────────────────────────────
+  decimalToggle.addEventListener('click', () => {
+    decimalCheck.checked = !decimalCheck.checked;
+    decimalToggle.classList.toggle('on', decimalCheck.checked);
+  });
 
   // ── Populate order selects ────────────────────────────────────────
   LUTConverter.ORDERS.forEach(o => {
@@ -149,8 +180,9 @@
     const reader = new FileReader();
     reader.onload = () => {
       try {
+        rawText = reader.result;
         const parser = LUTParserFactory.create(file.name);
-        const lut = parser.parse(reader.result, file.name);
+        const lut = parser.parse(rawText, file.name);
 
         if (lut.type !== '3D') {
           showError('Channel order conversion is only supported for 3D LUTs.');
@@ -171,8 +203,19 @@
         }
         lutInfoEl.hidden = false;
 
+        // Detect exponential notation
+        const expN = LUTConverter.countExponential(rawText);
+        if (expN > 0) {
+          expCountEl.textContent = `${expN} values with exponential notation detected`;
+          expCountEl.hidden = false;
+        } else {
+          expCountEl.textContent = '';
+          expCountEl.hidden = true;
+        }
+
         // Show panels
         orderPanel.hidden = false;
+        optionsPanel.hidden = false;
         actionPanel.hidden = false;
         convertBtn.disabled = false;
       } catch (e) {
@@ -204,30 +247,38 @@
 
     const srcOrder = LUTConverter.ORDERS.find(o => o.id === srcSelect.value);
     const dstOrder = LUTConverter.ORDERS.find(o => o.id === dstSelect.value);
+    const useDecimal = decimalCheck.checked;
+    const sameOrder = srcOrder.id === dstOrder.id;
 
-    if (srcOrder.id === dstOrder.id) {
-      statusMsg.textContent = 'Source and destination orders are the same. No conversion needed.';
+    if (sameOrder && !useDecimal) {
+      statusMsg.textContent = 'No conversion selected. Change order or enable decimal notation.';
       return;
     }
 
-    const reordered = LUTConverter.reorder(
-      currentLut.data, currentLut.size,
-      srcOrder.axes, dstOrder.axes
-    );
+    // Reorder (or keep same data if order unchanged)
+    const outData = sameOrder
+      ? currentLut.data
+      : LUTConverter.reorder(currentLut.data, currentLut.size, srcOrder.axes, dstOrder.axes);
 
-    const cubeText = LUTConverter.exportCube(currentLut, reordered, dstOrder.id);
+    const cubeText = LUTConverter.exportCube(currentLut, outData, dstOrder.id, {
+      decimalNotation: useDecimal,
+    });
 
     // Download
     const blob = new Blob([cubeText], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const baseName = currentLut.filename.replace(/\.[^.]+$/, '');
+    const suffix = sameOrder ? '_decimal' : `_${dstOrder.id}`;
     a.href = url;
-    a.download = `${baseName}_${dstOrder.id}.cube`;
+    a.download = `${baseName}${suffix}.cube`;
     a.click();
     URL.revokeObjectURL(url);
 
-    statusMsg.textContent = `Converted: ${srcOrder.label} → ${dstOrder.label}`;
+    const parts = [];
+    if (!sameOrder) parts.push(`Order: ${srcOrder.label} → ${dstOrder.label}`);
+    if (useDecimal) parts.push('Decimal notation applied');
+    statusMsg.textContent = parts.join(' / ');
   });
 })();
 </script>

@@ -199,6 +199,93 @@ main {
   color: #333;
 }
 
+/* ── Options ─────────────────────────────────────────────────────────── */
+.options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #1a1a1a;
+  border: 1px solid #222;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.option-row:hover {
+  border-color: #333;
+}
+
+/* Toggle switch */
+.option-toggle-track {
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: #2a2a2a;
+  border: 1px solid #333;
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+  cursor: pointer;
+}
+.option-toggle-track.on {
+  background: #1a3a2a;
+  border-color: #2a5a3a;
+}
+
+.option-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #555;
+  transition: transform 0.15s, background 0.15s;
+}
+.option-toggle-track.on .option-toggle-thumb {
+  transform: translateX(16px);
+  background: #55c855;
+}
+
+.option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.option-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ccc;
+}
+
+.option-desc {
+  font-size: 11px;
+  color: #555;
+  line-height: 1.4;
+}
+.option-desc code {
+  font-family: monospace;
+  font-size: 10.5px;
+  color: #888;
+  background: #111;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.option-count {
+  font-size: 11px;
+  font-family: monospace;
+  color: #cc9944;
+}
+
 /* ── Actions ─────────────────────────────────────────────────────────── */
 .action-body {
   display: flex;

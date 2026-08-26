@@ -74,13 +74,44 @@ class LUTConverter {
   }
 
   /**
+   * Format a float as decimal string, never using exponential notation.
+   * Keeps at least 6 decimal places; extends further for very small values.
+   */
+  static _toDecimal(v) {
+    if (v === 0) return '0.000000';
+    if (v === 1) return '1.000000';
+    const abs = Math.abs(v);
+    // For small values, use enough decimals to preserve ~6 significant digits
+    const decimals = abs < 1e-4 ? 10 : 6;
+    let s = v.toFixed(decimals);
+    // Trim trailing zeros but keep at least 6 decimal places
+    const dot = s.indexOf('.');
+    const minLen = dot + 7;  // dot + 6 digits + 1
+    let end = s.length;
+    while (end > minLen && s[end - 1] === '0') end--;
+    return s.slice(0, end);
+  }
+
+  /**
+   * Count how many values in raw .cube text use exponential notation.
+   * @param {string} rawText – original file text
+   * @returns {number}
+   */
+  static countExponential(rawText) {
+    const matches = rawText.match(/[-+]?\d+\.?\d*e[+-]?\d+/gi);
+    return matches ? matches.length : 0;
+  }
+
+  /**
    * Export reordered LUT as .cube text.
    * @param {LUTData}     lut      – original parsed LUT
    * @param {Float32Array} data    – reordered data
    * @param {string}       orderId – e.g. 'BGR'
+   * @param {object}       [opts]
+   * @param {boolean}      [opts.decimalNotation=false] – convert exponential to decimal
    * @returns {string} .cube file content
    */
-  static exportCube(lut, data, orderId) {
+  static exportCube(lut, data, orderId, opts = {}) {
     const lines = [];
     const title = lut.title || lut.filename.replace(/\.[^.]+$/, '');
     lines.push(`# Converted channel order: ${orderId} (fastest first)`);
@@ -93,11 +124,13 @@ class LUTConverter {
       lines.push(`LUT_1D_SIZE ${lut.size}`);
     }
 
-    const fmtV = (v) => {
-      if (v === 0) return '0.000000';
-      if (v === 1) return '1.000000';
-      return v.toFixed(6);
-    };
+    const fmtV = opts.decimalNotation
+      ? (v) => this._toDecimal(v)
+      : (v) => {
+          if (v === 0) return '0.000000';
+          if (v === 1) return '1.000000';
+          return v.toFixed(6);
+        };
 
     const domMin = lut.domainMin;
     const domMax = lut.domainMax;
