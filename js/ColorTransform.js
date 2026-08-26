@@ -225,8 +225,19 @@ class ColorspaceTransform extends ColorTransform {
 class Pipeline {
   constructor() {
     /** @type {ColorTransform[]} */
-    this.layers    = [];
-    this._listener = null;
+    this.layers       = [];
+    this._listener    = null;
+
+    /** Fixed start colorspace — defines the input signal format */
+    this.startGamut   = 'AP0';
+    this.startTransfer = 'Linear';
+  }
+
+  /** Update start colorspace and notify */
+  setStart(gamut, transfer) {
+    this.startGamut   = gamut;
+    this.startTransfer = transfer;
+    this._emit();
   }
 
   /**

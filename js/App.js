@@ -300,6 +300,33 @@ class App {
   static _EXP_CURVES = ['S-Log3', 'LogC3', 'V-Log', 'ACEScct'];
 
   _setupExposureTable() {
+    this._expOutY = [];  // cached Out Y values for clipboard copy
+
+    const flashBtn = (btn) => {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    };
+
+    document.getElementById('copyOutYBtn').addEventListener('click', () => {
+      if (this._expOutY.length === 0) return;
+      const header = 'Stop\tOut Y';
+      const lines = this._expOutY.map(row => `${row.stop}\t${row.y}`);
+      navigator.clipboard.writeText([header, ...lines].join('\n'))
+        .then(() => flashBtn(document.getElementById('copyOutYBtn')));
+    });
+
+    document.getElementById('copyOutYPctBtn').addEventListener('click', () => {
+      if (this._expOutY.length === 0) return;
+      const header = 'Stop\tOut Y %';
+      const lines = this._expOutY.map(row => {
+        const pct = row.yRaw !== null ? (row.yRaw * 100).toFixed(2) : '';
+        return `${row.stop}\t${pct}`;
+      });
+      navigator.clipboard.writeText([header, ...lines].join('\n'))
+        .then(() => flashBtn(document.getElementById('copyOutYPctBtn')));
+    });
+
     this._updateExposureTable();
   }
 
@@ -309,6 +336,10 @@ class App {
     const STOP_HI =  8;
     const curves  = App._EXP_CURVES;
     const hasPipe = this.pipeline.layers.length > 0;
+
+    this._expOutY = [];
+    document.getElementById('copyOutYBtn').hidden = !hasPipe;
+    document.getElementById('copyOutYPctBtn').hidden = !hasPipe;
 
     // ── Header ─────────────────────────────────────────────────────────────
     const thead = document.getElementById('exposureTableHead');
@@ -335,14 +366,31 @@ class App {
       return `<td class="exp-pipe${cls}${extraCls}">${v.toFixed(4)}</td>`;
     };
 
+    // Build stop list in 1/3-stop increments
+    const STEP = 1 / 3;
+    const stops = [];
+    for (let s = STOP_HI; s >= STOP_LO - 0.001; s -= STEP) {
+      stops.push(Math.round(s * 3) / 3);  // avoid float drift
+    }
+
+    const fmtStop = (s) => {
+      if (s === 0) return '0';
+      const whole = Math.trunc(s);
+      const frac  = Math.round(Math.abs(s % 1) * 3);
+      if (frac === 0) return `${whole}`;
+      return `${whole} ${frac}/3`;
+    };
+
     let rows = '';
-    for (let stop = STOP_HI; stop >= STOP_LO; stop--) {
+    for (const stop of stops) {
       const linear  = MID * Math.pow(2, stop);
       const isMid   = stop === 0;
+      const isWhole = Math.abs(stop - Math.round(stop)) < 0.01;
       const rowCls  = isMid ? 'exp-mid' : (stop > 0 ? 'exp-hi' : 'exp-lo');
-      const stopLbl = stop === 0 ? '±0' : (stop > 0 ? `+${stop}` : `${stop}`);
+      const subCls  = isWhole ? '' : ' exp-sub';
+      const stopLbl = fmtStop(stop);
 
-      let row = `<tr class="${rowCls}">`;
+      let row = `<tr class="${rowCls}${subCls}">`;
       row += `<td>${stopLbl}</td>`;
       row += `<td class="exp-linear">${fmtLin(linear)}</td>`;
 
@@ -368,6 +416,7 @@ class App {
         row += fmtOut(g, ' exp-g');
         row += fmtOut(b, ' exp-b');
         row += fmtOut(y, ' exp-y');
+        this._expOutY.push({ stop: stopLbl, y: isFinite(y) ? y.toFixed(4) : '', yRaw: isFinite(y) ? y : null });
       }
 
       row += '</tr>';

@@ -52,6 +52,9 @@ class PipelinePanel {
     const { container, pipeline } = this;
     container.innerHTML = '';
 
+    // Fixed start row (always present, not removable)
+    container.appendChild(this._makeStartRow());
+
     if (pipeline.layers.length === 0) {
       const empty = document.createElement('div');
       empty.className   = 'pipeline-empty';
@@ -64,6 +67,35 @@ class PipelinePanel {
     }
 
     container.appendChild(this._makeAddRow());
+  }
+
+  // ── start row ────────────────────────────────────────────────────────────
+
+  _makeStartRow() {
+    const { pipeline } = this;
+    const row = document.createElement('div');
+    row.className = 'pipeline-row pipeline-start-row';
+
+    const badge = document.createElement('span');
+    badge.className   = 'pipeline-type-badge pipeline-type-start';
+    badge.textContent = 'START';
+
+    const middle = document.createElement('div');
+    middle.className = 'pipeline-middle';
+
+    const group = document.createElement('div');
+    group.className = 'pipeline-cs-group';
+    group.appendChild(this._makeSelect(
+      GamutTransform.GAMUT_NAMES, pipeline.startGamut,
+      { 'data-start-gamut': '' }, 'pipeline-select pipeline-select--gamut',
+    ));
+    group.appendChild(this._makeSelect(
+      TransferCurveTransform.STANDARD_NAMES, pipeline.startTransfer,
+      { 'data-start-transfer': '' }, 'pipeline-select pipeline-select--transfer',
+    ));
+    middle.appendChild(group);
+    row.append(badge, middle);
+    return row;
   }
 
   // ── row factory ───────────────────────────────────────────────────────────
@@ -265,9 +297,21 @@ class PipelinePanel {
 
   _handleChange(e) {
     const sel = e.target;
+    const { pipeline } = this;
+
+    // Start row selects
+    if ('startGamut' in sel.dataset) {
+      pipeline.setStart(sel.value, pipeline.startTransfer);
+      return;
+    }
+    if ('startTransfer' in sel.dataset) {
+      pipeline.setStart(pipeline.startGamut, sel.value);
+      return;
+    }
+
     if (sel.dataset.i === undefined) return;
     const i     = +sel.dataset.i;
-    const layer = this.pipeline.layers[i];
+    const layer = pipeline.layers[i];
 
     if      ('csSrcGamut'     in sel.dataset) layer.set(sel.value,       layer.srcTransfer, layer.dstGamut,    layer.dstTransfer);
     else if ('csSrcTransfer'  in sel.dataset) layer.set(layer.srcGamut,  sel.value,         layer.dstGamut,    layer.dstTransfer);
@@ -275,7 +319,7 @@ class PipelinePanel {
     else if ('csDstTransfer'  in sel.dataset) layer.set(layer.srcGamut,  layer.srcTransfer, layer.dstGamut,    sel.value);
     else return;
 
-    this.pipeline._emit();
+    pipeline._emit();
   }
 
   // ── pointer drag-and-drop ─────────────────────────────────────────────────
