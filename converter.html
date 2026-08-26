@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LUT Converter</title>
+  <link rel="stylesheet" href="css/converter.css">
+</head>
+<body>
+
+<header>
+  <a href="index.html" class="back-home" title="Home">&#9664; Home</a>
+  <h1>LUT Converter</h1>
+</header>
+
+<main>
+
+  <!-- ── File input ──────────────────────────────────────────────────── -->
+  <div class="panel">
+    <div class="panel-title"><span>Input</span></div>
+    <div class="panel-body">
+      <label class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".cube,.3dl">
+        LUT ファイルをドロップ、または <strong>クリックして開く</strong>
+        <small>対応形式: .cube &nbsp;/&nbsp; .3dl（3D LUT のみ）</small>
+      </label>
+
+      <table id="lutInfo" hidden>
+        <tr><td>File</td><td id="infoName">—</td></tr>
+        <tr id="infoTitleRow" hidden><td>Title</td><td id="infoTitle">—</td></tr>
+        <tr><td>Type</td><td id="infoType">—</td></tr>
+        <tr><td>Size</td><td id="infoSize">—</td></tr>
+      </table>
+      <div id="errorMsg" hidden></div>
+    </div>
+  </div>
+
+  <!-- ── Channel Order ───────────────────────────────────────────────── -->
+  <div class="panel" id="orderPanel" hidden>
+    <div class="panel-title"><span>Channel Order — Axis Reorder (fastest → slowest)</span></div>
+    <div class="panel-body order-body">
+
+      <div class="order-section">
+        <span class="order-label">Source</span>
+        <div class="order-select-wrap">
+          <select id="srcOrder" class="order-select"></select>
+        </div>
+        <div class="order-visual" id="srcVisual"></div>
+      </div>
+
+      <div class="order-arrow">→</div>
+
+      <div class="order-section">
+        <span class="order-label">Destination</span>
+        <div class="order-select-wrap">
+          <select id="dstOrder" class="order-select"></select>
+        </div>
+        <div class="order-visual" id="dstVisual"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Actions ─────────────────────────────────────────────────────── -->
+  <div class="panel" id="actionPanel" hidden>
+    <div class="panel-title"><span>Export</span></div>
+    <div class="panel-body action-body">
+      <button id="convertBtn" class="action-btn" disabled>Convert &amp; Download .cube</button>
+      <span id="statusMsg" class="status-msg"></span>
+    </div>
+  </div>
+
+</main>
+
+<script src="js/LUTData.js"></script>
+<script src="js/LUTParsers.js"></script>
+<script src="js/LUTConverter.js"></script>
+<script>
+(function() {
+  // ── DOM refs ──────────────────────────────────────────────────────
+  const fileInput  = document.getElementById('fileInput');
+  const dropZone   = document.getElementById('dropZone');
+  const lutInfoEl  = document.getElementById('lutInfo');
+  const errorMsg   = document.getElementById('errorMsg');
+  const orderPanel = document.getElementById('orderPanel');
+  const actionPanel= document.getElementById('actionPanel');
+  const srcSelect  = document.getElementById('srcOrder');
+  const dstSelect  = document.getElementById('dstOrder');
+  const srcVisual  = document.getElementById('srcVisual');
+  const dstVisual  = document.getElementById('dstVisual');
+  const convertBtn = document.getElementById('convertBtn');
+  const statusMsg  = document.getElementById('statusMsg');
+
+  let currentLut = null;
+
+  // ── Populate order selects ────────────────────────────────────────
+  LUTConverter.ORDERS.forEach(o => {
+    srcSelect.appendChild(new Option(o.label, o.id));
+    dstSelect.appendChild(new Option(o.label, o.id));
+  });
+  // Default: src = R>G>B (.cube), dst = B>G>R
+  srcSelect.value = 'RGB';
+  dstSelect.value = 'BGR';
+
+  // ── Visual diagram ────────────────────────────────────────────────
+  const CH_COLORS = { R: '#e05555', G: '#55c855', B: '#5577ee' };
+
+  function renderVisual(container, orderId) {
+    const order = LUTConverter.ORDERS.find(o => o.id === orderId);
+    if (!order) { container.textContent = ''; return; }
+    container.innerHTML = '';
+    const labels = ['Fastest', 'Mid', 'Slowest'];
+    order.axes.forEach((ch, pos) => {
+      const name = 'RGB'[ch];
+      const el = document.createElement('span');
+      el.className = 'order-chip';
+      el.style.borderColor = CH_COLORS[name];
+      el.style.color = CH_COLORS[name];
+      el.innerHTML = `<strong>${name}</strong><small>${labels[pos]}</small>`;
+      container.appendChild(el);
+      if (pos < 2) {
+        const sep = document.createElement('span');
+        sep.className = 'order-chip-sep';
+        sep.textContent = '>';
+        container.appendChild(sep);
+      }
+    });
+  }
+
+  srcSelect.addEventListener('change', () => renderVisual(srcVisual, srcSelect.value));
+  dstSelect.addEventListener('change', () => renderVisual(dstVisual, dstSelect.value));
+  renderVisual(srcVisual, srcSelect.value);
+  renderVisual(dstVisual, dstSelect.value);
+
+  // ── File loading ──────────────────────────────────────────────────
+  function showError(msg) {
+    errorMsg.textContent = msg;
+    errorMsg.hidden = false;
+  }
+  function clearError() {
+    errorMsg.hidden = true;
+    errorMsg.textContent = '';
+  }
+
+  function loadFile(file) {
+    clearError();
+    statusMsg.textContent = '';
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parser = LUTParserFactory.create(file.name);
+        const lut = parser.parse(reader.result, file.name);
+
+        if (lut.type !== '3D') {
+          showError('Channel order conversion is only supported for 3D LUTs.');
+          return;
+        }
+
+        currentLut = lut;
+
+        // Show info
+        document.getElementById('infoName').textContent = lut.filename;
+        document.getElementById('infoType').textContent = `3D (${lut.size}³ = ${lut.size**3} entries)`;
+        document.getElementById('infoSize').textContent = lut.size;
+        if (lut.title) {
+          document.getElementById('infoTitle').textContent = lut.title;
+          document.getElementById('infoTitleRow').hidden = false;
+        } else {
+          document.getElementById('infoTitleRow').hidden = true;
+        }
+        lutInfoEl.hidden = false;
+
+        // Show panels
+        orderPanel.hidden = false;
+        actionPanel.hidden = false;
+        convertBtn.disabled = false;
+      } catch (e) {
+        showError(e.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+
+  // Drag & drop
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  });
+
+  // ── Convert & download ────────────────────────────────────────────
+  convertBtn.addEventListener('click', () => {
+    if (!currentLut) return;
+
+    const srcOrder = LUTConverter.ORDERS.find(o => o.id === srcSelect.value);
+    const dstOrder = LUTConverter.ORDERS.find(o => o.id === dstSelect.value);
+
+    if (srcOrder.id === dstOrder.id) {
+      statusMsg.textContent = 'Source and destination orders are the same. No conversion needed.';
+      return;
+    }
+
+    const reordered = LUTConverter.reorder(
+      currentLut.data, currentLut.size,
+      srcOrder.axes, dstOrder.axes
+    );
+
+    const cubeText = LUTConverter.exportCube(currentLut, reordered, dstOrder.id);
+
+    // Download
+    const blob = new Blob([cubeText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const baseName = currentLut.filename.replace(/\.[^.]+$/, '');
+    a.href = url;
+    a.download = `${baseName}_${dstOrder.id}.cube`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    statusMsg.textContent = `Converted: ${srcOrder.label} → ${dstOrder.label}`;
+  });
+})();
+</script>
+
+</body>
+</html>

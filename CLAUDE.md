@@ -28,13 +28,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Architecture
 
 ```
-index.html                 エントリポイント、UI レイアウト
+index.html                 Home画面（ツール一覧）
+analyzer.html              LUT Analyzer ページ
+converter.html             LUT Converter ページ
+css/
+  home.css                 Home画面用スタイル
+  style.css                LUT Analyzer用スタイル
+  converter.css            LUT Converter用スタイル
 js/
-  LUTData.js              LUTデータ保持 + apply()（1D線形補間 / 3Dトリリニア補間）
+  LUTData.js              LUTデータ保持 + apply()（1D線形補間 / 3Dトリリニア補間, Tetrahedral）
   LUTParsers.js           LUTParser（基底）, CubeLUTParser, ThreeDLParser, LUTParserFactory
   ToneCurveRenderer.js    Canvas へトーンカーブ描画
   VectorScopeRenderer.js  Canvas へベクタースコープ描画（静的メソッド rgbToCbCr() 含む）
   App.js                  ファイル入力・DnD・リサイズ処理、各レンダラー呼び出し
+  LUTConverter.js          チャンネル軸順の並べ替え＆.cubeエクスポート
 ```
 
 ### 重要な実装メモ
