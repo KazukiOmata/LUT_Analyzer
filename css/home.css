@@ -1,9 +1,9 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  background: #111;
-  color: #ccc;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #242220;
+  color: #c8c3ba;
+  font-family: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -11,23 +11,25 @@ body {
 
 /* ── Header ──────────────────────────────────────────────────────────── */
 .home-header {
-  background: #1a1a1a;
-  border-bottom: 1px solid #2a2a2a;
-  padding: 40px 20px 32px;
+  background: #2c2a27;
+  border-bottom: 1px solid #3a3733;
+  padding: 48px 20px 36px;
   text-align: center;
 }
 
 .home-header h1 {
-  font-size: 24px;
-  font-weight: 700;
-  color: #eee;
-  letter-spacing: 0.08em;
+  font-size: 22px;
+  font-weight: 400;
+  color: #e0dbd3;
+  letter-spacing: 0.12em;
 }
 
 .home-subtitle {
   font-size: 13px;
-  color: #555;
-  margin-top: 6px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #706b62;
+  margin-top: 8px;
+  letter-spacing: 0.02em;
 }
 
 /* ── Main ────────────────────────────────────────────────────────────── */
@@ -36,8 +38,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 32px 20px;
-  max-width: 640px;
+  padding: 36px 20px;
+  max-width: 600px;
   width: 100%;
   margin: 0 auto;
 }
@@ -46,37 +48,37 @@ body {
 .tool-card {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
   padding: 20px 24px;
-  background: #161616;
-  border: 1px solid #222;
-  border-radius: 10px;
+  background: #2c2a27;
+  border: 1px solid #3a3733;
+  border-radius: 6px;
   text-decoration: none;
   color: inherit;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.2s, background 0.2s;
 }
 
 .tool-card:hover {
-  border-color: #5599ee;
-  background: #1a2030;
+  border-color: #5a5650;
+  background: #33302c;
 }
 
 .tool-card--placeholder {
-  opacity: 0.35;
+  opacity: 0.3;
   cursor: default;
   pointer-events: none;
 }
 
 .tool-icon {
-  font-size: 28px;
+  font-size: 24px;
   flex-shrink: 0;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1a1e2a;
-  border-radius: 8px;
+  background: #353230;
+  border-radius: 6px;
 }
 
 .tool-info {
@@ -85,33 +87,35 @@ body {
 }
 
 .tool-info h2 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  color: #ddd;
-  margin-bottom: 4px;
+  color: #d5d0c8;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin-bottom: 3px;
 }
 
 .tool-info p {
   font-size: 12px;
-  color: #666;
-  line-height: 1.4;
+  color: #7a756c;
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 .tool-formats {
-  font-family: monospace;
+  font-family: 'Fira Code', monospace;
   font-size: 11px !important;
-  color: #4a4a4a !important;
-  margin-top: 4px;
+  color: #5a5650 !important;
+  margin-top: 3px;
 }
 
 .tool-arrow {
-  font-size: 14px;
-  color: #333;
+  font-size: 13px;
+  color: #4a4640;
   flex-shrink: 0;
-  transition: color 0.15s, transform 0.15s;
+  transition: color 0.2s, transform 0.2s;
 }
 
 .tool-card:hover .tool-arrow {
-  color: #5599ee;
+  color: #8a8580;
   transform: translateX(3px);
 }
